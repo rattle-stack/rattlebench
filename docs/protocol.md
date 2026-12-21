@@ -37,6 +37,8 @@ Separate agent work time from grader time. A cold build may verify the core libr
 
 ## Adding a task
 
+For paired contract changes, use the [library upgrade checklist](paired-upgrades.md) to review both releases and their controls.
+
 - Create `tasks/<slug>/instruction.md` with one clear behavior and boundary cases.
 - Write `tasks/<slug>/starter.rt` with a total function over unsigned integer inputs, explicit postconditions and exactly one indented `// TODO` line.
 - Register the slug in `tasks/suites.toml` and update the suite sizes and task count in CI and tests.
