@@ -1,0 +1,6 @@
+error: `distance` has goals that its tactic doesn't prove
+ --> cases/distance/src/lib.rt:2:1
+  |
+2 | pub fn distance(a: u8, b: u8) -> u8
+  | ^
+    goal returns-clause-case2, line 6 : b + result = a
