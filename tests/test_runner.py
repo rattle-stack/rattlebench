@@ -85,17 +85,33 @@ class GradingTests(unittest.TestCase):
         (work / "rattle").mkdir()
         (work / "rattle/MODULE.bazel").touch()
         with patch.dict("os.environ", {"RATTLE_HOME": str(work)}):
+            logs = ROOT / "tests/logs"
+            proof = (logs / "distance.log").read_text()
+            dependency = (logs / "dependency.log").read_text()
+            header, location, *_, goal = proof.splitlines(keepends=True)
             for code, output, expected in (
                 (0, "Build completed successfully", "verified"),
-                (1, "    goal returns\n", "unproved"),
+                (1, proof, "unproved"),
+                (1, dependency, "error"),
+                (1, "    goal returns\n", "error"),
+                (1, location + goal, "error"),
+                (1, header + goal, "error"),
+                (1, header + location, "error"),
+                (1, header + location + "    goal returns, line 6 :", "error"),
+                (1, header + location + "    goal returns, line 6 : ⟦", "error"),
+                (1, header + location + "    goal returns, line 6 : ⟦b +\n      result ≡ a⟧", "unproved"),
+                (1, header + location + "    goal returns, line 6 :\n      -- note", "error"),
+                (1, header + location + dependency + goal, "error"),
+                (1, proof.replace(": b + result = a", ":\n      ⟦b + result ≡ a⟧"), "unproved"),
                 (1, "failed to download module", "error"),
                 (1, "syntax error", "error"),
-                (37, "    goal returns", "error"),
+                (37, proof, "error"),
+                (-9, proof, "error"),
             ):
-                with self.subTest(expected=expected):
+                with self.subTest(code=code, output=output):
                     run.return_value = subprocess.CompletedProcess([], code, output)
                     self.assertEqual(verify("headroom", GOOD, work).status, expected)
-            run.side_effect = subprocess.TimeoutExpired("bazel", 1)
+            run.side_effect = subprocess.TimeoutExpired("bazel", 1, output=proof)
             self.assertEqual(verify("headroom", GOOD, work).status, "error")
             command = run.call_args.args[0]
             self.assertIn("--ignore_all_rc_files", command)

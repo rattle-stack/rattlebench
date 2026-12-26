@@ -8,6 +8,8 @@ import re
 import subprocess
 import tomllib
 
+from .diagnostics import open_goals
+
 ROOT = Path(__file__).resolve().parents[1]
 TASKS = ROOT / "tasks"
 TEMPLATES = ROOT / "templates"
@@ -122,6 +124,6 @@ def build_target(target: str, workspace: Path, timeout: int = 1200) -> Verdict:
     if result.returncode == 0:
         return Verdict("verified", result.stdout)
     # Failed downloads, bad syntax and out-of-memory errors are not proof evidence.
-    if result.returncode == 1 and re.search(r"(?m)^\s*goal\s+\S+", result.stdout):
+    if result.returncode == 1 and open_goals(result.stdout):
         return Verdict("unproved", result.stdout)
     return Verdict("error", result.stdout)

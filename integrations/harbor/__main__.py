@@ -87,7 +87,8 @@ exec python3 -I /tests/grade.py
     write(tests / "tasks/suites.toml", f'{suite} = ["{task}"]\n')
     write(tests / f"tasks/{task}/starter.rt", source)
     write(tests / "rattlebench/__init__.py", "")
-    shutil.copyfile(ROOT / "rattlebench/engine.py", tests / "rattlebench/engine.py")
+    for module in ("engine.py", "diagnostics.py"):
+        shutil.copyfile(ROOT / "rattlebench" / module, tests / "rattlebench" / module)
     shutil.copyfile(Path(__file__).with_name("grade.py"), tests / "grade.py")
     for name in ("MODULE.bazel", "BUILD.bazel", "Lib.antt"):
         write(tests / "templates" / name, (TEMPLATES / name).read_text(encoding="utf-8"))

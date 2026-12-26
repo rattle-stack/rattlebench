@@ -29,8 +29,9 @@ class HarborTests(unittest.TestCase):
                 self.assertEqual((environment / "solution.rt").read_text(), starter(name))
                 self.assertIn("@sha256:", (environment / "Dockerfile").read_text())
                 self.assertEqual((task / "tests/task-id").read_text().strip(), name)
-                self.assertEqual((task / "tests/rattlebench/engine.py").read_bytes(),
-                                 (ROOT / "rattlebench/engine.py").read_bytes())
+                for module in ("engine.py", "diagnostics.py"):
+                    self.assertEqual((task / "tests/rattlebench" / module).read_bytes(),
+                                     (ROOT / "rattlebench" / module).read_bytes())
                 self.assertFalse(list((task / "tests").rglob("good.rt")))
                 self.assertTrue((task / "solution/solve.sh").stat().st_mode & 0o111)
         with self.assertRaises(FileExistsError):

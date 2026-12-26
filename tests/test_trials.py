@@ -16,6 +16,7 @@ from rattlebench.engine import (
 
 LOG = """
 error: `distance` has goals that its tactic doesn't prove
+ --> cases/distance/src/lib.rt:2:1
     goal returns-clause-case2, line 6 : ⟦b ≤ a → b + result ≡ a⟧ where a = args.a, b = args.b
       -- The hypotheses hold, and the goal fails, at `known.args.a` = `1`, `known.args.b` = `0`
     goal overflow_add-result, line 8 : ⟦x + y < 256⟧
