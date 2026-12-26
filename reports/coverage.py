@@ -116,6 +116,20 @@ def _summary(rows, tasks, rounds):
             **{outcome: counts[outcome] for outcome in OUTCOMES}}
 
 
+def _repeated_score_warnings(configurations):
+    by_hash = {}
+    for config in configurations:
+        for row in config["runs"]:
+            if "score_sha256" in row:
+                by_hash.setdefault(row["score_sha256"], []).append(
+                    {"configuration": config["id"], "round": row["round"]})
+    return [
+        {"kind": "repeated_score_sha256", "score_sha256": fingerprint, "occurrences": occurrences,
+         "message": "Identical bytes can be legitimate repeats; review trial independence manually."}
+        for fingerprint, occurrences in by_hash.items() if len(occurrences) > 1
+    ]
+
+
 def coverage(path: Path, frozen: Path | None = None) -> dict:
     plan, fingerprint = read(path, "rattlebench-study/1")
     families = _validate(plan)
@@ -141,6 +155,7 @@ def coverage(path: Path, frozen: Path | None = None) -> dict:
             "families": summaries,
         })
     report["complete"] = complete
+    report["warnings"] = _repeated_score_warnings(report["configurations"])
     # One gap blocks all percentages. Never drop a missing round or mix sibling cases across rounds.
     if complete:
         for config in report["configurations"]:

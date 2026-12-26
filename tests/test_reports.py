@@ -182,9 +182,76 @@ class CoverageTests(Records):
     def test_split_successes_are_not_consistent_successes(self):
         code, text = self.invoke("coverage", EXAMPLES / "repeats.json", "--json")
         self.assertEqual(code, 0)
-        scores = json.loads(text)["configurations"][0]["families"]["basics"]["metrics"]
+        report = json.loads(text)
+        self.assertEqual(report["warnings"], [])
+        scores = report["configurations"][0]["families"]["basics"]["metrics"]
         self.assertEqual(scores["pass@2"]["passed"], 2)
         self.assertEqual(scores["pass^2"]["passed"], 0)
+
+    def test_copied_scores_warn_without_changing_repeat_metrics(self):
+        study = self.root / "study.json"
+        study.write_bytes((EXAMPLES / "repeats.json").read_bytes())
+        first = self.root / "north-1.json"
+        second = self.root / "north-2.json"
+        raw = (EXAMPLES / "north-1.json").read_bytes()
+        first.write_bytes(raw)
+        # Different bytes, identical parsed scores: the control has no repeated hash.
+        second.write_bytes(raw + b"\n")
+        control = coverage(study)
+        second.write_bytes(raw)
+        self.assertFalse(os.path.samefile(first, second))
+        report = coverage(study)
+        fingerprint = sha256(raw).hexdigest()
+        warning = report["warnings"][0]
+        self.assertEqual(len(report["warnings"]), 1)
+        self.assertEqual(warning["kind"], "repeated_score_sha256")
+        self.assertEqual(warning["score_sha256"], fingerprint)
+        self.assertEqual(warning["occurrences"], [
+            {"configuration": "north", "round": 1},
+            {"configuration": "north", "round": 2},
+        ])
+        self.assertIn("review", warning["message"])
+        self.assertEqual(control["warnings"], [])
+        self.assertTrue(report["complete"])
+        expected = control["configurations"][0]
+        observed = report["configurations"][0]
+        self.assertEqual(observed["families"], expected["families"])
+        self.assertEqual(observed["unreported_rounds"], 0)
+        self.assertEqual([row["round"] for row in observed["runs"]], [1, 2])
+        self.assertEqual([row["outcomes"] for row in observed["runs"]],
+                         [row["outcomes"] for row in expected["runs"]])
+        self.assertEqual([row["score_sha256"] for row in observed["runs"]], [fingerprint] * 2)
+        code, output = self.invoke("coverage", study)
+        self.assertEqual(code, 0)
+        for fragment in ("Warning", fingerprint, "north round 1", "north round 2", "review"):
+            self.assertIn(fragment, output)
+        code, output = self.invoke("coverage", study, "--json")
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(output), report)
+        self.assertEqual((first.read_bytes(), second.read_bytes()), (raw, raw))
+
+    def test_repeated_hashes_group_across_configurations_and_ignore_unscored_rounds(self):
+        self.study["configurations"].append(self.study["configurations"][0] | {"id": "south"})
+        self.study["runs"].extend([
+            {"configuration": "south", "round": 1, "file": "south-1.json", "budget": self.study["budget"]},
+            {"configuration": "south", "round": 2, "status": "unavailable"},
+        ])
+        self.study["runs"].reverse()
+        report = self.run_study(self.study, {
+            "north-1.json": self.first, "north-2.json": self.first, "south-1.json": self.first,
+        })
+        self.assertFalse(report["complete"])
+        self.assertEqual(len(report["warnings"]), 1)
+        self.assertEqual(report["warnings"][0]["occurrences"], [
+            {"configuration": "north", "round": 1},
+            {"configuration": "north", "round": 2},
+            {"configuration": "south", "round": 1},
+        ])
+        for config in report["configurations"]:
+            self.assertNotIn("metrics", config["families"]["basics"])
+        code, output = self.invoke("coverage", self.root / "study.json", "--json")
+        self.assertEqual(code, 1)
+        self.assertEqual(json.loads(output), report)
 
     def test_omitted_tasks_rounds_and_entire_configurations_are_retained(self):
         study = example("study.json")

@@ -48,6 +48,11 @@ def display_coverage(report):
                     if key == "first_round" or key.startswith(("pass@", "pass^"))))
     if not report["complete"]:
         print("\nRepeat metrics withheld until all planned trials have a verdict.")
+    for warning in report["warnings"]:
+        print(f"\nWarning: repeated score SHA-256 {warning['score_sha256']}")
+        for occurrence in warning["occurrences"]:
+            print(f"  {occurrence['configuration']} round {occurrence['round']}")
+        print(f"  {warning['message']}")
     print(report["scope"])
 
 

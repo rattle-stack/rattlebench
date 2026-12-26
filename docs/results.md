@@ -135,10 +135,15 @@ inputs are malformed, unreadable or incompatible.
 
 These are self-reported development results. The tool cannot authenticate
 the client, model, declared limits or independence of repeated trials.
-A file hash identifies bytes. A copied report could have the same content
-as a genuine repeat. Review any repeated hashes and retain the original
-scores privately. The coverage report omits raw compiler diagnostics but
-includes your labels and task outcomes. Review it before sharing.
+A file hash identifies bytes. When separate score files have identical
+contents, coverage warns with the shared SHA-256 and each configuration
+and round (in text and the JSON `warnings` list). Legitimate repeats can
+produce identical bytes, so review trial independence manually. Warnings
+do not discard rounds or change scores, completeness or exit status.
+Reuse of the same physical score file, including through hardlinks, is
+still an input error. Retain the original scores privately. The coverage
+report omits raw compiler diagnostics but includes your labels and task
+outcomes. Review it before sharing.
 
 ### Troubleshoot verification, coverage and missing rewards
 
