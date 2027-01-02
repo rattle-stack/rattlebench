@@ -35,6 +35,18 @@ class ComparisonTests(unittest.TestCase):
         })
         self.assertEqual(report["left"]["verified"], report["right"]["verified"])
 
+    def test_suite_counts_must_match_even_when_the_total_is_right(self):
+        self.base["results"][2]["task"] = "advance"
+        self.left.write_text(json.dumps(self.base))
+        suites = {"basics": {"total": 3, "verified": 1}, "buffers": {"total": 1, "verified": 1}}
+        self.right.write_text(json.dumps(self.base | {"suites": suites}))
+        with self.assertRaisesRegex(ValueError, "summary"):
+            compare(self.left, self.right)
+
+        suites["basics"]["verified"], suites["buffers"]["verified"] = 2, 0
+        self.right.write_text(json.dumps(self.base | {"suites": suites}))
+        self.assertEqual(compare(self.left, self.right)["right"]["verified"], 2)
+
     def test_reject_mismatched_or_incomplete_metadata(self):
         for change in ({"benchmark_sha256": "f" * 64}, {"compiler_sha256": "a" * 64},
                        {"compiler_sha256": None}, {"schema": "v0"}, {"verified": 4},
@@ -49,6 +61,8 @@ class ComparisonTests(unittest.TestCase):
         for report, message in (
             (json.dumps(valid | {"verified": True}), "summary does not match"),
             (json.dumps(valid | {"total": 1.0}), "summary does not match"),
+            (json.dumps(valid | {"suites": {"basics": {"total": 2, "verified": 1}}}), "summary does not match"),
+            (json.dumps(valid | {"suites": {"basics": {"total": 1, "verified": True}}}), "summary does not match"),
             ('{"total": 2, ' + json.dumps(valid)[1:], "duplicate JSON key"),
         ):
             with self.subTest(report=report), self.assertRaisesRegex(ValueError, message):

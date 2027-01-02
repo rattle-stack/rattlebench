@@ -5,6 +5,7 @@ from pathlib import Path
 import re
 
 from reports.inputs import reject_constant, unique
+from reports.scores import check_summary
 
 from .engine import catalog
 
@@ -35,9 +36,10 @@ def read_trial(path: Path) -> tuple[str, str, dict[str, str]]:
             raise ValueError(f"{path}: resolve the grading error on {task} before comparing")
         rows[task] = row["status"]
 
-    for key, expected in (("verified", list(rows.values()).count("verified")), ("total", len(rows))):
-        if type(data.get(key)) is not int or data[key] != expected:
-            raise ValueError(f"{path}: summary does not match task results")
+    try:
+        check_summary(data, rows, "verified")
+    except ValueError as exc:
+        raise ValueError(f"{path}: summary does not match task results ({exc})") from exc
     return data["benchmark_sha256"], data["compiler_sha256"], rows
 
 

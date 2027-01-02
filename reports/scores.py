@@ -33,7 +33,12 @@ def implementation(data, planned, compiler):
     # A failed toolchain setup may leave the compiler unspecified. No verdict can rely on it.
     if data.get("compiler_sha256") is not None or any(v in ("passed", "failed") for v in scores.values()):
         require(data.get("compiler_sha256") == compiler, "compiler fingerprints differ")
-    _check_counts(data, total=len(scores), verified=list(scores.values()).count("passed"))
+    check_summary(data, scores, "passed")
+    return {task: scores.get(task, "missing") for task in planned}
+
+
+def check_summary(data, scores, success):
+    _check_counts(data, total=len(scores), verified=list(scores.values()).count(success))
     if "suites" in data:
         suites = data["suites"]
         require(isinstance(suites, dict) and suites.keys() == {SUITE[t] for t in scores},
@@ -41,8 +46,7 @@ def implementation(data, planned, compiler):
         for suite, summary in suites.items():
             values = [v for t, v in scores.items() if SUITE[t] == suite]
             require(isinstance(summary, dict), "invalid suite summary")
-            _check_counts(summary, total=len(values), verified=values.count("passed"))
-    return {task: scores.get(task, "missing") for task in planned}
+            _check_counts(summary, total=len(values), verified=values.count(success))
 
 
 def review(data):
